@@ -1,0 +1,186 @@
+import {
+  Hub,
+  Vehicle,
+  ParkingSlot,
+  Student,
+  Reservation,
+  Trip,
+  Invoice,
+  SystemAlert,
+  IncidentReport,
+  DispatchOrder,
+  ChargingBooking,
+} from '../domain/models';
+import {
+  HubStatus,
+  SpotStatus,
+  VehicleStatus,
+  VehicleType,
+} from '../domain/enums';
+
+export const initialHubs: Hub[] = [
+  {
+    id: 'hub-metro',
+    name: 'Ga Metro ĐHQG',
+    location: {
+      latitude: 10.8754,
+      longitude: 106.8007,
+      address: 'Ga Metro ĐHQG-HCM, Xa lộ Hà Nội',
+    },
+    status: HubStatus.ACTIVE,
+    totalSlots: 30,
+    availableBikes: 10,
+    availableMotorcycles: 8,
+    totalChargingPorts: 10,
+    availableChargingPorts: 6,
+    capacityRate: 60,
+  },
+  {
+    id: 'hub-ktxa',
+    name: 'KTX Khu A ĐHQG',
+    location: {
+      latitude: 10.8782,
+      longitude: 106.7972,
+      address: 'Đường Tạ Quang Bửu, Khu phố 6, P. Linh Trung, TP. Thủ Đức',
+    },
+    status: HubStatus.ACTIVE,
+    totalSlots: 25,
+    availableBikes: 8,
+    availableMotorcycles: 7,
+    totalChargingPorts: 8,
+    availableChargingPorts: 4,
+    capacityRate: 60,
+  },
+  {
+    id: 'hub-ktxb',
+    name: 'KTX Khu B ĐHQG',
+    location: {
+      latitude: 10.8835,
+      longitude: 106.7818,
+      address: 'Tô Hiến Thành, KTX Khu B ĐHQG-HCM, Dĩ An, Bình Dương',
+    },
+    status: HubStatus.ACTIVE,
+    totalSlots: 35,
+    availableBikes: 12,
+    availableMotorcycles: 10,
+    totalChargingPorts: 12,
+    availableChargingPorts: 8,
+    capacityRate: 63,
+  },
+  {
+    id: 'hub-bk',
+    name: 'Đại học Bách Khoa (Cơ sở 2)',
+    location: {
+      latitude: 10.8805,
+      longitude: 106.8054,
+      address: 'Khu Đô thị ĐHQG-HCM, TP. Thủ Đức',
+    },
+    status: HubStatus.ACTIVE,
+    totalSlots: 20,
+    availableBikes: 6,
+    availableMotorcycles: 5,
+    totalChargingPorts: 6,
+    availableChargingPorts: 3,
+    capacityRate: 55,
+  },
+  {
+    id: 'hub-lib',
+    name: 'Thư viện Trung tâm ĐHQG',
+    location: {
+      latitude: 10.8702,
+      longitude: 106.8035,
+      address: 'Đường Nguyễn Du, Khu Đô thị ĐHQG-HCM, TP. Thủ Đức',
+    },
+    status: HubStatus.ACTIVE,
+    totalSlots: 20,
+    availableBikes: 7,
+    availableMotorcycles: 6,
+    totalChargingPorts: 6,
+    availableChargingPorts: 5,
+    capacityRate: 65,
+  },
+];
+
+export const initialStudents: Student[] = [
+  {
+    id: 'student-01',
+    studentCode: '2412332',
+    fullName: 'Lâm Chí Nguyên',
+    email: 'nguyen.lam@hcmut.edu.vn',
+    phone: '0901234567',
+    balance: 150000,
+    hasPendingDebt: false,
+  },
+  {
+    id: 'student-demo',
+    studentCode: '2412000',
+    fullName: 'Sinh viên Demo',
+    email: 'student.demo@hcmut.edu.vn',
+    phone: '0988776655',
+    balance: 50000,
+    hasPendingDebt: false,
+  },
+];
+
+export const initialVehicles: Vehicle[] = [
+  {
+    id: 'veh-01',
+    plateNumber: '59-EB-001',
+    type: VehicleType.ELECTRIC_BICYCLE,
+    status: VehicleStatus.AVAILABLE,
+    currentHubId: 'hub-metro',
+    batteryLevel: 85,
+    maxRangeKm: 50,
+    estimatedRangeKm: 43,
+  },
+  {
+    id: 'veh-02',
+    plateNumber: '59-EM-002',
+    type: VehicleType.ELECTRIC_MOTORCYCLE,
+    status: VehicleStatus.AVAILABLE,
+    currentHubId: 'hub-metro',
+    batteryLevel: 92,
+    maxRangeKm: 80,
+    estimatedRangeKm: 74,
+  },
+  {
+    id: 'veh-03',
+    plateNumber: '59-EB-003',
+    type: VehicleType.ELECTRIC_BICYCLE,
+    status: VehicleStatus.AVAILABLE,
+    currentHubId: 'hub-ktxa',
+    batteryLevel: 18, // Pin dưới 20% để test cảnh báo/sạc thông minh
+    maxRangeKm: 50,
+    estimatedRangeKm: 9,
+  },
+  {
+    id: 'veh-04',
+    plateNumber: '59-EM-004',
+    type: VehicleType.ELECTRIC_MOTORCYCLE,
+    status: VehicleStatus.AVAILABLE,
+    currentHubId: 'hub-ktxb',
+    batteryLevel: 15, // Pin dưới 20%
+    maxRangeKm: 80,
+    estimatedRangeKm: 12,
+  },
+];
+
+export const initialSlots: ParkingSlot[] = [
+  {
+    id: 'slot-metro-01',
+    hubId: 'hub-metro',
+    slotNumber: 'M-01',
+    status: SpotStatus.OCCUPIED,
+    supportedVehicleType: VehicleType.ELECTRIC_BICYCLE,
+    currentVehicleId: 'veh-01',
+    hasChargingPort: true,
+  },
+  {
+    id: 'slot-metro-02',
+    hubId: 'hub-metro',
+    slotNumber: 'M-02',
+    status: SpotStatus.AVAILABLE,
+    supportedVehicleType: VehicleType.ELECTRIC_BICYCLE,
+    hasChargingPort: true,
+  },
+];

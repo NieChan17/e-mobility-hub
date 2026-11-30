@@ -1,0 +1,60 @@
+export enum VehicleType {
+  ELECTRIC_BICYCLE = 'ELECTRIC_BICYCLE',
+  ELECTRIC_MOTORCYCLE = 'ELECTRIC_MOTORCYCLE',
+}
+
+export enum VehicleStatus {
+  AVAILABLE = 'AVAILABLE',
+  RESERVED = 'RESERVED',
+  RESERVED_FOR_DISPATCH = 'RESERVED_FOR_DISPATCH',
+  IN_USE = 'IN_USE',
+  IN_TRANSIT = 'IN_TRANSIT',
+  CHARGING = 'CHARGING',
+  MAINTENANCE = 'MAINTENANCE',
+}
+
+export enum HubStatus {
+  ACTIVE = 'ACTIVE',
+  OVERLOADED = 'OVERLOADED',
+  OFFLINE = 'OFFLINE',
+}
+
+export enum SpotStatus {
+  AVAILABLE = 'AVAILABLE',
+  RESERVED = 'RESERVED',
+  OCCUPIED = 'OCCUPIED',
+  OUT_OF_SERVICE = 'OUT_OF_SERVICE',
+}
+
+export enum ReservationStatus {
+  PENDING = 'PENDING',
+  ACTIVE = 'ACTIVE',
+  CONFIRMED = 'CONFIRMED',
+  HANDING_OVER = 'HANDING_OVER',
+  COMPLETED = 'COMPLETED',
+  EXPIRED = 'EXPIRED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum TripStatus {
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+}
+
+export enum PaymentStatus {
+  PAID = 'PAID',
+  UNPAID = 'UNPAID',
+}
+
+export enum AlertSeverity {
+  LOW = 'LOW',
+  WARNING = 'WARNING',
+  CRITICAL = 'CRITICAL',
+}
+
+export enum AlertStatus {
+  OPEN = 'OPEN',
+  IN_PROGRESS = 'IN_PROGRESS',
+  RESOLVED = 'RESOLVED',
+  AUTO_MITIGATED = 'AUTO_MITIGATED',
+}
