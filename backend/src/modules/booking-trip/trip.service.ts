@@ -164,19 +164,25 @@ export class TripService {
         r.status === ReservationStatus.CONFIRMED
     );
 
+    // Slot đã giữ ở UC4 chỉ được dùng khi khớp loại xe đang trả
+    const typeMatches = (slot: ParkingSlot) =>
+      !slot.supportedVehicleType || slot.supportedVehicleType === vehicle.type;
+    const heldSlot = parkingReservation
+      ? state.slots.find((s) => s.id === parkingReservation.slotId && typeMatches(s))
+      : undefined;
+
     let targetSlot: ParkingSlot | undefined;
     if (slotId) {
       targetSlot = state.slots.find((s) => s.id === slotId);
       if (!targetSlot || targetSlot.hubId !== targetHubId) {
         return fail(400, 'Vị trí đỗ không thuộc Hub trả xe');
       }
-      const heldByThisStudent =
-        targetSlot.status === SpotStatus.RESERVED && parkingReservation?.slotId === targetSlot.id;
+      const heldByThisStudent = targetSlot.status === SpotStatus.RESERVED && heldSlot?.id === targetSlot.id;
       if (!slotFits(targetSlot, vehicle.type) && !heldByThisStudent) {
         return fail(409, 'Vị trí đỗ đã có xe hoặc không phù hợp loại xe', suggestHubsWithParking(targetHubId, vehicle.type));
       }
-    } else if (parkingReservation) {
-      targetSlot = state.slots.find((s) => s.id === parkingReservation.slotId);
+    } else if (heldSlot) {
+      targetSlot = heldSlot;
     } else {
       targetSlot = state.slots.find((s) => s.hubId === targetHubId && slotFits(s, vehicle.type));
       const hubHasSlotData = state.slots.some((s) => s.hubId === targetHubId);

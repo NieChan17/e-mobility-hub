@@ -171,28 +171,44 @@ export const MyTripPage: React.FC = () => {
   const tripVehicle = snapshot?.vehicles.find((v) => v.id === activeTrip?.vehicleId);
   const reservedSlot = snapshot?.slots.find((s) => s.id === parkingReservation?.slotId);
 
-  const isReservable = (v: Vehicle) => v.status === 'AVAILABLE' && v.batteryLevel >= MIN_BATTERY;
+  // Đơn CONFIRMED đã quá hạn: backend chỉ chốt EXPIRED ở thao tác đặt/trả kế tiếp,
+  // nên UI coi xe / vị trí đang bị giữ bởi các đơn này là đã được trả lại.
+  const expiredHolds = useMemo(() => {
+    const held = new Set<string>();
+    (snapshot?.reservations ?? [])
+      .filter((r) => r.status === 'CONFIRMED' && Date.parse(r.expiresAt) <= now)
+      .forEach((r) => {
+        if (r.vehicleId) held.add(r.vehicleId);
+        if (r.slotId) held.add(r.slotId);
+      });
+    return held;
+  }, [snapshot, now]);
+
+  const vehicleStatusOf = (v: Vehicle) => (v.status === 'RESERVED' && expiredHolds.has(v.id) ? 'AVAILABLE' : v.status);
+  const slotStatusOf = (s: ParkingSlot) => (s.status === 'RESERVED' && expiredHolds.has(s.id) ? 'AVAILABLE' : s.status);
+
+  const isReservable = (v: Vehicle) => vehicleStatusOf(v) === 'AVAILABLE' && v.batteryLevel >= MIN_BATTERY;
 
   const hubVehicles = useMemo(
     () =>
       (snapshot?.vehicles ?? [])
         .filter((v) => v.currentHubId === hubId && (typeFilter === 'ALL' || v.type === typeFilter))
         .sort((a, b) => Number(isReservable(b)) - Number(isReservable(a)) || b.batteryLevel - a.batteryLevel),
-    [snapshot, hubId, typeFilter]
+    [snapshot, hubId, typeFilter, expiredHolds]
   );
 
   const countReservable = (id: string) => (snapshot?.vehicles ?? []).filter((v) => v.currentHubId === id && isReservable(v)).length;
 
   const freeSlotsAt = (id: string, type?: VehicleType) =>
     (snapshot?.slots ?? []).filter(
-      (s) => s.hubId === id && s.status === 'AVAILABLE' && (!type || !s.supportedVehicleType || s.supportedVehicleType === type)
+      (s) => s.hubId === id && slotStatusOf(s) === 'AVAILABLE' &&(!type || !s.supportedVehicleType || s.supportedVehicleType === type)
     );
 
   const returnSlotOptions = useMemo(() => {
     const free = freeSlotsAt(returnHubId, tripVehicle?.type);
     if (reservedSlot && reservedSlot.hubId === returnHubId) return [reservedSlot, ...free];
     return free;
-  }, [snapshot, returnHubId, tripVehicle, reservedSlot]);
+  }, [snapshot, returnHubId, tripVehicle, reservedSlot, expiredHolds]);
 
   const elapsedMinutes = activeTrip ? Math.max(1, Math.ceil((now - Date.parse(activeTrip.startTime)) / 60000)) : 0;
   const estimatedFare = tripVehicle ? UNLOCK_FEE + PRICE_PER_MINUTE[tripVehicle.type] * elapsedMinutes : 0;
@@ -321,7 +337,12 @@ export const MyTripPage: React.FC = () => {
         <div className="my-trip__account_01 flex items-center gap-4 border border-[#E5E7EB] bg-white rounded-lg px-4 py-2">
           <div>
             <span className={label}>Tài khoản demo</span>
-            <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="h-7 text-sm font-medium bg-transparent">
+            <select value={studentId} onChange={(e) => {
+                setStudentId(e.target.value);
+                setLastReturn(null);
+                setNotice(null);
+                setActiveTab('RESERVE');
+              }} className="h-7 text-sm font-medium bg-transparent">
               {(snapshot?.students ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.fullName} ({s.studentCode})
@@ -460,7 +481,8 @@ export const MyTripPage: React.FC = () => {
                   {hubVehicles.length === 0 && <p className="text-xs text-[#6B7280] p-3">Hub này hiện không có xe phù hợp.</p>}
                   {hubVehicles.map((v) => {
                     const ok = isReservable(v);
-                    const reason = v.status !== 'AVAILABLE' ? VEHICLE_STATUS_LABEL[v.status] : 'Pin dưới 20%';
+                    const status = vehicleStatusOf(v);
+                    const reason = status !== 'AVAILABLE' ? VEHICLE_STATUS_LABEL[status] : 'Pin dưới 20%';
                     return (
                       <label
                         key={v.id}
