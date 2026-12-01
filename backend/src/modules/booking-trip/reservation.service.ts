@@ -1,62 +1,180 @@
 import { store } from '../../store/memoryStore';
-import { ReservationStatus, VehicleStatus } from '../../domain/enums';
-import { Reservation } from '../../domain/models';
+import { ReservationStatus, SpotStatus, TripStatus, VehicleStatus, VehicleType } from '../../domain/enums';
+import { Reservation, Student } from '../../domain/models';
+import {
+  PARKING_HOLD_MINUTES,
+  ServiceResult,
+  VEHICLE_HOLD_MINUTES,
+  adjustHubAvailability,
+  expireStaleReservations,
+  fail,
+  isReservableVehicle,
+  ok,
+  releaseHeldResources,
+  slotFits,
+  suggestHubsWithParking,
+  suggestHubsWithVehicles,
+} from './booking.helpers';
 
 export class ReservationService {
-  public reserveVehicle(studentId: string, hubId: string, vehicleId: string): { success: boolean; data?: Reservation; message?: string } {
+  /**
+   * ReservationService::validateStudentEligibility() (Bảng 19) + tiền điều kiện hasPendingDebt == false (Bảng 29).
+   * Trả về Student nếu hợp lệ, ngược lại trả về ServiceResult lỗi.
+   */
+  private validateStudentEligibility(studentId: string): Student | ServiceResult<never> {
+    const student = store.getState().students.find((s) => s.id === studentId);
+    if (!student) {
+      return fail(404, 'Không tìm thấy tài khoản sinh viên');
+    }
+    if (student.hasPendingDebt) {
+      return fail(403, 'Tài khoản còn công nợ chưa thanh toán. Vui lòng thanh toán nợ trước lượt thuê tiếp theo');
+    }
+    return student;
+  }
+
+  /** UC3 - Đặt xe: giữ xe 15 phút. 201 | 403 | 404 | 409 (kèm gợi ý Hub lân cận). */
+  public reserveVehicle(studentId: string, hubId: string, vehicleId: string): ServiceResult<Reservation> {
+    expireStaleReservations();
     const state = store.getState();
 
-    // Chống xung đột đồng thời qua acquireLock
-    if (!store.acquireLock(`veh_${vehicleId}`)) {
-      return { success: false, message: 'Phương tiện đang được xử lý bởi người khác (409 Conflict)' };
+    const eligibility = this.validateStudentEligibility(studentId);
+    if ('status' in eligibility) return eligibility;
+
+    const hasOpenBooking =
+      state.reservations.some(
+        (r) => r.studentId === studentId && r.vehicleId && r.status === ReservationStatus.CONFIRMED
+      ) || state.trips.some((t) => t.studentId === studentId && t.status === TripStatus.IN_PROGRESS);
+    if (hasOpenBooking) {
+      return fail(409, 'Bạn đang có một đơn đặt xe hoặc chuyến đi chưa kết thúc');
+    }
+
+    if (!state.hubs.some((h) => h.id === hubId)) {
+      return fail(404, 'Không tìm thấy Hub');
+    }
+
+    // Chống xung đột đồng thời qua acquireLock (README 4.2.2)
+    const lockKey = `veh_${vehicleId}`;
+    if (!store.acquireLock(lockKey)) {
+      return fail(409, 'Phương tiện đang được người khác xử lý, vui lòng chọn xe khác', suggestHubsWithVehicles(hubId));
     }
 
     try {
       const vehicle = state.vehicles.find((v) => v.id === vehicleId && v.currentHubId === hubId);
-      if (!vehicle || vehicle.status !== VehicleStatus.AVAILABLE || vehicle.batteryLevel < 20) {
-        return { success: false, message: 'Phương tiện không khả dụng hoặc pin dưới 20%' };
+      if (!vehicle) {
+        return fail(404, 'Không tìm thấy phương tiện tại Hub đã chọn');
+      }
+      if (!isReservableVehicle(vehicle)) {
+        // Ngoại lệ 7a: xe vừa bị đặt / không đủ pin
+        return fail(
+          409,
+          'Phương tiện không còn khả dụng hoặc pin dưới 20%',
+          suggestHubsWithVehicles(hubId, vehicle.type)
+        );
       }
 
       vehicle.status = VehicleStatus.RESERVED;
+      adjustHubAvailability(hubId, vehicle.type, -1);
 
+      const now = Date.now();
       const reservation: Reservation = {
-        id: `res-${Date.now()}`,
+        id: `res-${now}`,
         studentId,
         hubId,
         vehicleId,
         vehicleType: vehicle.type,
         status: ReservationStatus.CONFIRMED,
-        createdAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(), // 15 phút
+        createdAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + VEHICLE_HOLD_MINUTES * 60 * 1000).toISOString(),
       };
 
       state.reservations.push(reservation);
-      return { success: true, data: reservation };
+      return ok(reservation, 201);
     } finally {
-      store.releaseLock(`veh_${vehicleId}`);
+      store.releaseLock(lockKey);
     }
   }
 
-  public reserveParkingSlot(studentId: string, hubId: string, durationMinutes = 60): { success: boolean; data?: Reservation; message?: string } {
+  /**
+   * UC4 - Đặt chỗ đỗ cá nhân (ReservationService::holdParkingCapacity(), Bảng 29).
+   * Giữ một vị trí đỗ phù hợp loại xe trong 20 phút. 201 | 400 | 403 | 404 | 409 (kèm gợi ý Hub lân cận).
+   */
+  public reserveParkingSlot(
+    studentId: string,
+    hubId: string,
+    vehicleType?: VehicleType,
+    holdMinutes = PARKING_HOLD_MINUTES
+  ): ServiceResult<Reservation> {
+    expireStaleReservations();
     const state = store.getState();
-    const slot = state.slots.find((s) => s.hubId === hubId && s.status === 'AVAILABLE');
 
-    if (!slot) {
-      return { success: false, message: 'Hết vị trí đỗ tại Hub đã chọn' };
+    if (vehicleType && !Object.values(VehicleType).includes(vehicleType)) {
+      return fail(400, 'vehicleType không hợp lệ');
     }
 
-    const reservation: Reservation = {
-      id: `slot-res-${Date.now()}`,
-      studentId,
-      hubId,
-      slotId: slot.id,
-      status: ReservationStatus.CONFIRMED,
-      createdAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + durationMinutes * 60 * 1000).toISOString(),
-    };
+    const eligibility = this.validateStudentEligibility(studentId);
+    if ('status' in eligibility) return eligibility;
 
-    state.reservations.push(reservation);
-    return { success: true, data: reservation };
+    if (!state.hubs.some((h) => h.id === hubId)) {
+      return fail(404, 'Không tìm thấy Hub');
+    }
+
+    const hasOpenParking = state.reservations.some(
+      (r) => r.studentId === studentId && r.slotId && r.status === ReservationStatus.CONFIRMED
+    );
+    if (hasOpenParking) {
+      return fail(409, 'Bạn đang giữ một vị trí đỗ khác chưa sử dụng');
+    }
+
+    // Khóa theo Hub: lockManager.acquireLock(hubId) (Bảng 29)
+    const lockKey = `parking_${hubId}`;
+    if (!store.acquireLock(lockKey)) {
+      return fail(409, 'Hub đang xử lý yêu cầu giữ chỗ khác, vui lòng thử lại', suggestHubsWithParking(hubId, vehicleType));
+    }
+
+    try {
+      const slot = state.slots.find((s) => s.hubId === hubId && slotFits(s, vehicleType));
+      if (!slot) {
+        // Ngoại lệ 5b: hết chỗ -> CapacityConflict + gợi ý Hub lân cận
+        return fail(409, 'Hub đã hết vị trí đỗ phù hợp', suggestHubsWithParking(hubId, vehicleType));
+      }
+
+      slot.status = SpotStatus.RESERVED;
+
+      const minutes = Number.isFinite(holdMinutes) && holdMinutes > 0 ? holdMinutes : PARKING_HOLD_MINUTES;
+      const now = Date.now();
+      const reservation: Reservation = {
+        id: `slot-res-${now}`,
+        studentId,
+        hubId,
+        slotId: slot.id,
+        vehicleType,
+        status: ReservationStatus.CONFIRMED,
+        createdAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + minutes * 60 * 1000).toISOString(),
+      };
+
+      state.reservations.push(reservation);
+      return ok(reservation, 201);
+    } finally {
+      store.releaseLock(lockKey);
+    }
+  }
+
+  /** Hủy đơn đặt xe / giữ chỗ (luồng thay thế 5a): chốt CANCELLED và hoàn trả xe / vị trí đỗ. */
+  public cancelReservation(studentId: string, reservationId: string): ServiceResult<Reservation> {
+    expireStaleReservations();
+    const reservation = store.getState().reservations.find((r) => r.id === reservationId);
+
+    if (!reservation || reservation.studentId !== studentId) {
+      return fail(404, 'Không tìm thấy đơn đặt của sinh viên');
+    }
+    if (reservation.status !== ReservationStatus.CONFIRMED) {
+      return fail(409, `Không thể hủy đơn ở trạng thái ${reservation.status}`);
+    }
+
+    reservation.status = ReservationStatus.CANCELLED;
+    releaseHeldResources(reservation.vehicleId, reservation.slotId);
+    return ok(reservation);
   }
 }
 
