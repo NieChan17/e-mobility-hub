@@ -106,32 +106,41 @@ export function useMetricsSocket() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws/metrics`;
     let socket: WebSocket | null = null;
+    let isDisposed = false;
 
-    try {
-      socket = new WebSocket(wsUrl);
+    // Hoãn nhẹ khởi tạo socket để tránh React StrictMode đóng kết nối trước khi handshake xong
+    const connectTimer = window.setTimeout(() => {
+      if (isDisposed) return;
+      try {
+        socket = new WebSocket(wsUrl);
 
-      socket.onopen = () => setIsConnected(true);
-      socket.onclose = () => setIsConnected(false);
-      socket.onerror = () => setIsConnected(false);
+        socket.onopen = () => setIsConnected(true);
+        socket.onclose = () => setIsConnected(false);
+        socket.onerror = () => setIsConnected(false);
 
-      socket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.type === 'METRICS_UPDATE') {
-            setLatestMetrics(data.payload);
-          } else if (data.type === 'OVERLOAD_ALERT') {
-            setLatestAlert(data.payload);
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'METRICS_UPDATE') {
+              setLatestMetrics(data.payload);
+            } else if (data.type === 'OVERLOAD_ALERT') {
+              setLatestAlert(data.payload);
+            }
+          } catch (e) {
+            console.error('[WebSocket] Lỗi parse dữ liệu:', e);
           }
-        } catch (e) {
-          console.error('[WebSocket] Lỗi parse dữ liệu:', e);
-        }
-      };
-    } catch (e) {
-      console.error('[WebSocket] Lỗi kết nối:', e);
-    }
+        };
+      } catch (e) {
+        console.error('[WebSocket] Lỗi kết nối:', e);
+      }
+    }, 50);
 
     return () => {
-      socket?.close();
+      isDisposed = true;
+      window.clearTimeout(connectTimer);
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
     };
   }, []);
 

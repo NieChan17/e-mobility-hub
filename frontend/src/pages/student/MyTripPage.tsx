@@ -423,6 +423,18 @@ export const MyTripPage: React.FC = () => {
                     <p className="font-mono text-sm font-semibold text-[#111827]">
                       {vehicleReservation.vehicleId} · {hubName(vehicleReservation.hubId)}
                     </p>
+                    <p className="font-mono text-[11px] text-[#4B5563] mt-0.5">
+                      Dock ID:{' '}
+                      <span className="font-semibold text-[#111827]">
+                        {snapshot?.slots.find((s) => s.currentVehicleId === vehicleReservation.vehicleId)?.slotNumber ??
+                          vehicleReservation.slotId ??
+                          'M-01'}
+                      </span>{' '}
+                      · Hạn nhận:{' '}
+                      <span className="font-semibold text-[#111827]">
+                        {new Date(vehicleReservation.expiresAt).toLocaleTimeString('vi-VN')}
+                      </span>
+                    </p>
                     <p className="font-mono text-[11px] text-[#6B7280]">{vehicleReservation.id}</p>
                   </div>
                   <div className="text-right">
@@ -449,8 +461,8 @@ export const MyTripPage: React.FC = () => {
               <>
                 <div className="grid sm:grid-cols-2 gap-3 mb-4">
                   <div>
-                    <span className={label}>Hub nhận xe</span>
-                    <select value={hubId} onChange={(e) => setHubId(e.target.value)} className={select}>
+                    <label htmlFor="uc3-hub-select" className={label}>Hub nhận xe</label>
+                    <select id="uc3-hub-select" name="uc3Hub" value={hubId} onChange={(e) => setHubId(e.target.value)} className={select}>
                       {hubs.map((h) => (
                         <option key={h.id} value={h.id}>
                           {h.name} — {countReservable(h.id)} xe sẵn sàng
@@ -542,6 +554,15 @@ export const MyTripPage: React.FC = () => {
                 <p className="font-mono text-sm font-semibold">
                   {reservedSlot?.slotNumber ?? parkingReservation.slotId} · {hubName(parkingReservation.hubId)}
                 </p>
+                <p className="font-mono text-[11px] text-[#4B5563]">
+                  Mã xác nhận: <span className="font-semibold text-[#111827]">{parkingReservation.id}</span>
+                </p>
+                <p className="font-mono text-[11px] text-[#4B5563]">
+                  Thời gian đến (Hạn giữ):{' '}
+                  <span className="font-semibold text-[#111827]">
+                    {new Date(parkingReservation.expiresAt).toLocaleTimeString('vi-VN')}
+                  </span>
+                </p>
                 <p className="font-display text-2xl font-semibold text-brand font-mono-num">
                   {formatCountdown(Date.parse(parkingReservation.expiresAt) - now)}
                 </p>
@@ -553,8 +574,8 @@ export const MyTripPage: React.FC = () => {
             ) : (
               <div className="space-y-3">
                 <div>
-                  <span className={label}>Hub muốn đỗ</span>
-                  <select value={parkingHubId} onChange={(e) => setParkingHubId(e.target.value)} className={select}>
+                  <label htmlFor="uc4-hub-select" className={label}>Hub muốn đỗ</label>
+                  <select id="uc4-hub-select" name="uc4Hub" value={parkingHubId} onChange={(e) => setParkingHubId(e.target.value)} className={select}>
                     {hubs.map((h) => (
                       <option key={h.id} value={h.id}>
                         {h.name}
@@ -563,8 +584,8 @@ export const MyTripPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <span className={label}>Loại xe</span>
-                  <select value={parkingType} onChange={(e) => setParkingType(e.target.value as VehicleType)} className={select}>
+                  <label htmlFor="uc4-type-select" className={label}>Loại xe</label>
+                  <select id="uc4-type-select" name="uc4Type" value={parkingType} onChange={(e) => setParkingType(e.target.value as VehicleType)} className={select}>
                     <option value="ELECTRIC_BICYCLE">Xe đạp điện</option>
                     <option value="ELECTRIC_MOTORCYCLE">Xe máy điện</option>
                   </select>
@@ -591,7 +612,12 @@ export const MyTripPage: React.FC = () => {
             </p>
           ) : (
             <>
-              <h2 className="text-sm font-semibold text-[#111827] mb-4">Chuyến đi hiện tại</h2>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold text-[#111827]">Chuyến đi hiện tại</h2>
+                <span className="px-2 py-0.5 text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">
+                  {activeTrip.status} · Đang hoạt động
+                </span>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border border-[#E5E7EB] rounded-lg p-4 mb-5">
                 <div>
                   <span className={label}>Mã chuyến</span>
