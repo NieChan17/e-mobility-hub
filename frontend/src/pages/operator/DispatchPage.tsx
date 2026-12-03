@@ -312,8 +312,12 @@ export const DispatchPage: React.FC = () => {
 
           {/* Hub nguồn */}
           <div className="dispatch-form__field_01">
-            <label className="block text-xs font-medium text-[#4B5563] mb-1.5">Hub xuất phát (Nguồn)</label>
+            <label htmlFor="dispatch-source-hub" className="block text-xs font-medium text-[#4B5563] mb-1.5">
+              Hub xuất phát (Nguồn)
+            </label>
             <select
+              id="dispatch-source-hub"
+              name="sourceHubId"
               value={sourceHubId}
               onChange={(e) => handleSourceHubChange(e.target.value)}
               className="dispatch-form__select_01 w-full h-9 px-3 bg-white border border-[#E5E7EB] rounded text-xs text-[#111827] focus:border-brand"
@@ -328,8 +332,12 @@ export const DispatchPage: React.FC = () => {
 
           {/* Hub đích */}
           <div className="dispatch-form__field_02">
-            <label className="block text-xs font-medium text-[#4B5563] mb-1.5">Hub tiếp nhận (Đích)</label>
+            <label htmlFor="dispatch-target-hub" className="block text-xs font-medium text-[#4B5563] mb-1.5">
+              Hub tiếp nhận (Đích)
+            </label>
             <select
+              id="dispatch-target-hub"
+              name="targetHubId"
               value={targetHubId}
               onChange={(e) => handleTargetHubChange(e.target.value)}
               className="dispatch-form__select_02 w-full h-9 px-3 bg-white border border-[#E5E7EB] rounded text-xs text-[#111827] focus:border-brand"

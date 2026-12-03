@@ -244,8 +244,12 @@ export const SmartChargingPage: React.FC = () => {
         data-component="ChargingToolbar"
       >
         <div className="lg:col-span-4">
-          <label className="block text-xs font-medium text-[#6B7280] mb-1.5">Chọn Hub quản lý sạc</label>
+          <label htmlFor="smart-charging-hub" className="block text-xs font-medium text-[#6B7280] mb-1.5">
+            Chọn Hub quản lý sạc
+          </label>
           <select
+            id="smart-charging-hub"
+            name="hubId"
             value={hubId}
             onChange={(e) => setHubId(e.target.value)}
             className="charging-toolbar__select_01 w-full h-9 px-3 bg-white border border-[#E5E7EB] rounded text-xs font-medium text-[#111827] focus:border-brand"

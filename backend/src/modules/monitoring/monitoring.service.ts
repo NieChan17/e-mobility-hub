@@ -1,5 +1,5 @@
 import { store } from '../../store/memoryStore';
-import { AlertSeverity, AlertStatus } from '../../domain/enums';
+import { AlertSeverity, AlertStatus, HubStatus } from '../../domain/enums';
 import { SystemAlert } from '../../domain/models';
 
 export class MonitoringService {
@@ -7,6 +7,12 @@ export class MonitoringService {
     const state = store.getState();
     const hub = state.hubs.find((h) => h.id === hubId);
 
+    if (hub && !isNoise) {
+      hub.capacityRate = Math.max(92, hub.capacityRate);
+      hub.status = HubStatus.OVERLOADED;
+    }
+
+    const metricValue = hub?.capacityRate ?? 92;
     const alert: SystemAlert = {
       id: `alert-sim-${Date.now()}`,
       hubId,
@@ -14,8 +20,8 @@ export class MonitoringService {
       status: isNoise ? AlertStatus.AUTO_MITIGATED : AlertStatus.OPEN,
       message: isNoise
         ? `Nhiễu cảm biến phần cứng tại ${hub?.name || hubId} - Đã lọc`
-        : `Giả lập quá tải tại ${hub?.name || hubId} (${hub?.capacityRate || 90}%)`,
-      metricValue: hub?.capacityRate || 90,
+        : `Giả lập quá tải tại ${hub?.name || hubId} (${metricValue}%)`,
+      metricValue,
       timestamp: new Date().toISOString(),
       isSimulatedNoise: isNoise,
     };
@@ -30,6 +36,18 @@ export class MonitoringService {
     if (!alert) return null;
 
     alert.status = resolution === 'RESOLVED' ? AlertStatus.RESOLVED : AlertStatus.AUTO_MITIGATED;
+
+    const hasOtherOpenAlerts = state.alerts.some(
+      (a) => a.hubId === alert.hubId && a.status === AlertStatus.OPEN
+    );
+    if (!hasOtherOpenAlerts) {
+      const hub = state.hubs.find((h) => h.id === alert.hubId);
+      if (hub) {
+        hub.status = HubStatus.ACTIVE;
+        hub.capacityRate = Math.min(hub.capacityRate, 75);
+      }
+    }
+
     return alert;
   }
 }

@@ -56,8 +56,10 @@ export const LiveNetworkPage: React.FC = () => {
   const handleSimulate = async (isNoise: boolean) => {
     try {
       setMsg(null);
-      const alert = await api.simulateAlert(selectedHub, isNoise);
-      setAlerts((prev) => [alert, ...prev]);
+      await api.simulateAlert(selectedHub, isNoise);
+      const state = await api.getState();
+      if (state.hubs) setHubs(state.hubs);
+      if (state.alerts) setAlerts(state.alerts);
 
       if (isNoise) {
         setMsg({
@@ -79,9 +81,9 @@ export const LiveNetworkPage: React.FC = () => {
   const handleMitigate = async (alertId: string, resolution: 'RESOLVED' | 'AUTO_MITIGATED') => {
     try {
       await api.mitigateAlert(alertId, resolution);
-      setAlerts((prev) =>
-        prev.map((a) => (a.id === alertId ? { ...a, status: resolution } : a))
-      );
+      const state = await api.getState();
+      if (state.hubs) setHubs(state.hubs);
+      if (state.alerts) setAlerts(state.alerts);
       setMsg({
         text: resolution === 'RESOLVED'
           ? 'Đã xác nhận phương án giảm tải (RESOLVED).'
@@ -246,6 +248,9 @@ export const LiveNetworkPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-3">
           <select
+            id="sim-hub-select"
+            name="simHub"
+            aria-label="Chọn trạm giả lập sự cố"
             value={selectedHub}
             onChange={(e) => setSelectedHub(e.target.value)}
             className="h-8 px-2.5 text-xs bg-[#FAFAFA] border border-[#E5E7EB] rounded text-[#111827] focus:bg-white focus:border-brand"
@@ -292,6 +297,9 @@ export const LiveNetworkPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="relative">
               <input
+                id="scada-hub-search"
+                name="hubSearch"
+                aria-label="Lọc theo tên hub"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
