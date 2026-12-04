@@ -159,6 +159,7 @@ export class ReservationService {
         status: ReservationStatus.CONFIRMED,
         createdAt: new Date(now).toISOString(),
         expiresAt: new Date(now + minutes * 60 * 1000).toISOString(),
+        qrCode: `QR-PARK-${now}`,
       };
 
       state.reservations.push(reservation);

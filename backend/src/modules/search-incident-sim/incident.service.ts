@@ -6,7 +6,7 @@ import {
   VehicleStatus,
   VehicleType,
 } from '../../domain/enums';
-import { Hub, IncidentReport } from '../../domain/models';
+import { Hub, IncidentReport, StudentNotification } from '../../domain/models';
 
 export type IncidentWorkflowStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
 
@@ -260,7 +260,38 @@ export class IncidentService {
 
     if (incident.portId) {
       const slot = state.slots.find((s) => s.id === incident.portId);
-      if (slot) slot.status = SpotStatus.OUT_OF_SERVICE;
+      if (slot) slot.status = SpotStatus.ERROR;
+
+      // Chuyển lịch các đơn UC7 đang gán cổng lỗi sang cổng dự phòng & gửi thông báo sinh viên
+      const affectedBookings = state.chargingBookings.filter(
+        (b) => b.hubId === incident.hubId && b.portId === incident.portId && b.status === 'CONFIRMED'
+      );
+      const backupPorts = state.slots.filter(
+        (s) =>
+          s.hubId === incident.hubId &&
+          s.hasChargingPort &&
+          s.id !== incident.portId &&
+          s.status !== SpotStatus.ERROR &&
+          s.status !== SpotStatus.OUT_OF_SERVICE
+      );
+      affectedBookings.forEach((booking, idx) => {
+        const backup = backupPorts[idx] || backupPorts[0];
+        const newPortId =
+          backup?.id ||
+          `PORT-${incident.hubId.replace('hub-', '').toUpperCase()}-BK${idx + 1}`;
+        booking.portId = newPortId;
+        const notif: StudentNotification = {
+          id: `notif-inc-${Date.now()}-${idx}`,
+          userId: booking.studentId,
+          title: 'Cổng sạc gặp sự cố — Đã chuyển cổng dự phòng',
+          message: `Đơn sạc ${booking.id} tại ${hub?.name || incident.hubId} đã được chuyển từ ${incident.portId} sang cổng dự phòng ${newPortId}.`,
+          type: 'INCIDENT_PORT_REASSIGNED',
+          relatedId: booking.id,
+          createdAt: now,
+          read: false,
+        };
+        state.notifications.push(notif);
+      });
     }
 
     if (!meta.lockedPortOnHub && hub && hub.availableChargingPorts > 0 && incident.portId) {

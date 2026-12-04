@@ -10,13 +10,19 @@ export function startTelemetryLoop(wss: WebSocketServer): void {
   timer = setInterval(() => {
     const state = store.getState();
 
-    // Giả lập cập nhật nhẹ tỷ lệ lấp đầy ngẫu nhiên và đồng bộ HubStatus
+    // Đồng bộ tỷ lệ lấp đầy theo số xe thực tế tại Hub (giữ nguyên khi đang giả lập OVERLOADED)
     state.hubs.forEach((hub) => {
       if (hub.status === HubStatus.OFFLINE) return;
 
-      const delta = (Math.random() - 0.5) * 4;
-      const minBound = hub.status === HubStatus.OVERLOADED ? 88 : 5;
-      hub.capacityRate = Math.max(minBound, Math.min(95, Math.round(hub.capacityRate + delta)));
+      if (hub.status === HubStatus.OVERLOADED) {
+        hub.capacityRate = Math.max(88, Math.min(95, hub.capacityRate));
+      } else if (hub.totalSlots > 0) {
+        const occupied = hub.availableBikes + hub.availableMotorcycles;
+        /* Old integer rounding:
+        hub.capacityRate = Math.max(0, Math.min(100, Math.round((occupied / hub.totalSlots) * 100)));
+        */
+        hub.capacityRate = Math.max(0, Math.min(100, Math.round((occupied / hub.totalSlots) * 1000) / 10));
+      }
 
       // Kiểm tra ngưỡng an toàn [10%, 85%]
       if (hub.capacityRate > 85 || hub.capacityRate < 10) {

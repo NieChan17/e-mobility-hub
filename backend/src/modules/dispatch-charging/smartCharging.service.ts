@@ -1,6 +1,6 @@
 import { store } from '../../store/memoryStore';
-import { AlertSeverity, VehicleStatus, VehicleType } from '../../domain/enums';
-import { ChargingBooking, Hub, IncidentReport, Vehicle } from '../../domain/models';
+import { AlertSeverity, SpotStatus, VehicleStatus, VehicleType } from '../../domain/enums';
+import { ChargingBooking, Hub, IncidentReport, StudentNotification, Vehicle } from '../../domain/models';
 
 export type ChargingItemState = 'CHARGING' | 'STANDBY';
 
@@ -71,16 +71,24 @@ export class SmartChargingService {
   }
 
   private recordHardwareIncident(hubId: string): void {
+    const state = store.getState();
+    const portSlot = state.slots.find(
+      (s) => s.hubId === hubId && s.hasChargingPort && s.status !== SpotStatus.ERROR
+    );
+    if (portSlot) {
+      portSlot.status = SpotStatus.ERROR;
+    }
     const incident: IncidentReport = {
       id: `inc-chg-${Date.now()}`,
       reporterId: 'system-smart-charging',
       hubId,
+      portId: portSlot?.id,
       issueType: 'CHARGING_PORT_COMMUNICATION_ERROR',
       severity: AlertSeverity.CRITICAL,
       description: 'Không thể giao tiếp với cổng sạc IoT - giữ nguyên cấu hình sạc và lịch UC7 trước đó',
       reportedAt: new Date().toISOString(),
     };
-    store.getState().incidents.push(incident);
+    state.incidents.push(incident);
   }
 
   public previewSchedule(hubId: string): ChargingSchedulePreview | null {
@@ -245,8 +253,52 @@ export class SmartChargingService {
           chargingVehicleIds.push(vehicle.id);
           updatedCount += 1;
         } else {
+          vehicle.status = VehicleStatus.STANDBY;
           standbyVehicleIds.push(vehicle.id);
         }
+      }
+
+      // Chuyển các xe còn lại ở Hub đang chờ sạc (pin < 60% hoặc không được cấp cổng) sang STANDBY
+      const waitingVehicles = state.vehicles.filter(
+        (v) =>
+          v.currentHubId === hubId &&
+          !chargingVehicleIds.includes(v.id) &&
+          !standbyVehicleIds.includes(v.id) &&
+          v.status === VehicleStatus.AVAILABLE &&
+          v.batteryLevel < 60
+      );
+      for (const wv of waitingVehicles) {
+        wv.status = VehicleStatus.STANDBY;
+        standbyVehicleIds.push(wv.id);
+      }
+
+      // Nếu xác nhận ghi đè UC7: cập nhật cổng/giờ mới cho các đơn bị ảnh hưởng và thông báo sinh viên
+      if (affectedBookings.length > 0 && options.confirmOverrideUC7) {
+        const alternatePorts = state.slots.filter(
+          (s) => s.hubId === hubId && s.hasChargingPort && s.status !== SpotStatus.ERROR
+        );
+        affectedBookings.forEach((booking, idx) => {
+          const altPort = alternatePorts.find((p) => p.id !== booking.portId);
+          if (altPort) {
+            booking.portId = altPort.id;
+          } else {
+            const nextTime = new Date(Date.parse(booking.startTime) + 30 * 60 * 1000).toISOString();
+            booking.startTime = nextTime;
+          }
+          const notif: StudentNotification = {
+            id: `notif-chg-${Date.now()}-${idx}`,
+            userId: booking.studentId,
+            title: 'Lịch đặt sạc đã được điều chỉnh',
+            message: `Đơn sạc ${booking.id} tại ${hub.name} đã chuyển sang ${
+              altPort ? `cổng ${altPort.slotNumber}` : `khung giờ ${booking.startTime}`
+            } do tối ưu hóa lịch sạc ưu tiên.`,
+            type: 'CHARGING_RESCHEDULED',
+            relatedId: booking.id,
+            createdAt: new Date().toISOString(),
+            read: false,
+          };
+          state.notifications.push(notif);
+        });
       }
 
       return {

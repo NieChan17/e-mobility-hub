@@ -323,7 +323,14 @@ export class HubService {
       state.slots.find((s) => s.currentVehicleId === vehicleId) || null;
 
     // Exception 2b: Mất kết nối IoT quá 60s -> cảnh báo dữ liệu đồng bộ cũ
+    /* Old random-only heartbeat:
     const lastHeartbeatSeconds = simulateStaleHeartbeat ? 78 : Math.floor(Math.random() * 12) + 2;
+    */
+    const parsedLastUpdated = vehicle.lastUpdated ? Date.parse(vehicle.lastUpdated) : NaN;
+    const realElapsedSec = Number.isFinite(parsedLastUpdated)
+      ? Math.max(0, Math.round((Date.now() - parsedLastUpdated) / 1000))
+      : Math.floor(Math.random() * 12) + 2;
+    const lastHeartbeatSeconds = simulateStaleHeartbeat ? 78 : realElapsedSec;
     const isStaleTelemetry = lastHeartbeatSeconds > 60;
     const telemetryWarning = isStaleTelemetry
       ? `Cảnh báo mất tín hiệu cảm biến ${lastHeartbeatSeconds}s (> 60s) — Dữ liệu pin đang đồng bộ lại.`
@@ -441,9 +448,12 @@ export class HubService {
         return bStart < endMs && startMs < bEnd;
       });
 
-      const maxGridPowerKw = hub.totalChargingPorts * 7.4;
+      const maxGridPowerKw = hub.totalPowerKw ?? hub.totalChargingPorts * 7.4;
+      const availPowerKw = hub.availablePowerKw ?? maxGridPowerKw;
       const usedGridPowerKw = overlappingBookings.reduce((sum, b) => sum + b.requiredPowerKw, 0);
-      const isPowerExceeded = usedGridPowerKw + input.requiredPowerKw > maxGridPowerKw;
+      const isPowerExceeded =
+        input.requiredPowerKw > availPowerKw ||
+        usedGridPowerKw + input.requiredPowerKw > maxGridPowerKw;
       const isPortExhausted =
         hub.availableChargingPorts <= 0 || overlappingBookings.length >= hub.availableChargingPorts;
 
@@ -476,14 +486,20 @@ export class HubService {
         };
       }
 
-      // Gán cổng sạc tối ưu (ưu tiên slot có trụ sạc trống tại Hub)
+      // Gán cổng sạc khi check-in / đặt ngay; nếu đặt trước cho khung giờ tương lai (>15 phút) -> portId = null (UC7)
+      const isFutureSlot = startMs - Date.now() > 15 * 60 * 1000;
       const freePortSlot = state.slots.find(
-        (s) => s.hubId === hub.id && s.hasChargingPort && s.status !== SpotStatus.OUT_OF_SERVICE
+        (s) =>
+          s.hubId === hub.id &&
+          s.hasChargingPort &&
+          s.status !== SpotStatus.OUT_OF_SERVICE &&
+          s.status !== SpotStatus.ERROR
       );
       const portIndex = overlappingBookings.length + 1;
-      const portId =
+      const resolvedPortId =
         freePortSlot?.id ||
         `PORT-${hub.id.replace('hub-', '').toUpperCase()}-${String(portIndex).padStart(2, '0')}`;
+      const portId = isFutureSlot ? null : resolvedPortId;
 
       const booking: ChargingBooking = {
         id: `chg-${Date.now()}-${Math.floor(Math.random() * 100)}`,
@@ -499,7 +515,12 @@ export class HubService {
 
       state.chargingBookings.push(booking);
 
-      // Giữ chỗ cổng sạc ngay trên counter để đồng bộ với SmartCharging / Monitoring
+      // Giữ năng lực công suất kW theo khung giờ & đồng bộ counter cổng sạc
+      if (hub.availablePowerKw !== undefined) {
+        hub.availablePowerKw = Math.max(0, hub.availablePowerKw - input.requiredPowerKw);
+      } else {
+        hub.availablePowerKw = Math.max(0, maxGridPowerKw - input.requiredPowerKw);
+      }
       if (hub.availableChargingPorts > 0) {
         hub.availableChargingPorts -= 1;
         this.portConsumedBookingIds.add(booking.id);

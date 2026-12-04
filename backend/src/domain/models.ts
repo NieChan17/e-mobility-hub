@@ -26,6 +26,8 @@ export interface Hub {
   availableMotorcycles: number;
   totalChargingPorts: number;
   availableChargingPorts: number;
+  totalPowerKw?: number;
+  availablePowerKw?: number;
   capacityRate: number; // Tỷ lệ lấp đầy [0 - 100]
 }
 
@@ -49,6 +51,7 @@ export interface Vehicle {
   maxRangeKm: number;
   estimatedRangeKm: number;
   lastMaintainedAt?: string;
+  lastUpdated?: string;
 }
 
 export interface Student {
@@ -72,6 +75,7 @@ export interface Reservation {
   createdAt: string;
   expiresAt: string;
   pickupTime?: string;
+  qrCode?: string;
 }
 
 export interface Trip {
@@ -129,7 +133,7 @@ export interface DispatchOrder {
   sourceHubId: string;
   targetHubId: string;
   vehicleIds: string[];
-  status: 'PENDING' | 'IN_TRANSIT' | 'COMPLETED' | 'CANCELLED';
+  status: 'PENDING' | 'IN_TRANSIT' | 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'CANCELLED';
   createdAt: string;
   completedAt?: string;
 }
@@ -138,7 +142,7 @@ export interface ChargingBooking {
   id: string;
   studentId: string;
   hubId: string;
-  portId?: string;
+  portId?: string | null;
   startTime: string;
   durationMin: number;
   requiredPowerKw: number;
@@ -158,4 +162,15 @@ export interface SimulationResult {
     targetHubId: string;
     vehicleCount: number;
   }[];
+}
+
+export interface StudentNotification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: 'CHARGING_RESCHEDULED' | 'INCIDENT_PORT_REASSIGNED' | 'GENERAL';
+  relatedId?: string;
+  createdAt: string;
+  read: boolean;
 }

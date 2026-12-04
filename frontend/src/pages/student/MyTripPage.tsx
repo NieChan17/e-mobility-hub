@@ -114,9 +114,19 @@ const batteryColor = (level: number) =>
   level < MIN_BATTERY ? 'bg-[#DC2626]' : level < 50 ? 'bg-amber-500' : 'bg-brand';
 
 // ===================== Component chính =====================
-export const MyTripPage: React.FC = () => {
+interface MyTripPageProps {
+  currentStudentId?: string;
+}
+
+export const MyTripPage: React.FC<MyTripPageProps> = ({ currentStudentId }) => {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
-  const [studentId, setStudentId] = useState('student-01');
+  const [studentId, setStudentId] = useState(currentStudentId || 'student-01');
+
+  useEffect(() => {
+    if (currentStudentId) {
+      setStudentId(currentStudentId);
+    }
+  }, [currentStudentId]);
   const [activeTab, setActiveTab] = useState<'RESERVE' | 'TRIP' | 'RESULT'>('RESERVE');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);

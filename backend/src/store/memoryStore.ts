@@ -10,6 +10,7 @@ import {
   IncidentReport,
   DispatchOrder,
   ChargingBooking,
+  StudentNotification,
 } from '../domain/models';
 import {
   initialHubs,
@@ -30,6 +31,7 @@ export interface AppState {
   incidents: IncidentReport[];
   dispatchOrders: DispatchOrder[];
   chargingBookings: ChargingBooking[];
+  notifications: StudentNotification[];
 }
 
 export class MemoryStore {
@@ -61,6 +63,7 @@ export class MemoryStore {
       incidents: [],
       dispatchOrders: [],
       chargingBookings: [],
+      notifications: [],
     };
   }
 

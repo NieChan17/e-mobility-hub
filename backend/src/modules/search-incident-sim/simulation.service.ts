@@ -137,8 +137,11 @@ export class SimulationService {
         success: false,
         statusCode: 422,
         code: 'SIMULATION_OVERLOAD',
+        /* Old timeout message:
         error:
           'Mô phỏng vượt ngưỡng thời gian tính toán (> 240 phút). Vui lòng thu hẹp phạm vi khu vực hoặc thời lượng.',
+        */
+        error: 'Mô phỏng quá tải, vui lòng thu hẹp phạm vi',
       };
     }
 
@@ -193,8 +196,12 @@ export class SimulationService {
         demandMultiplier = (input.surgePercentage / 100) * 1.15;
       }
 
+      /* Old baselineDemand undercounted currentSupply on STUDENT_SURGE:
       const baselineDemand = Math.max(6, Math.round(targetHub.totalSlots * 0.48));
       const projectedDemand = Math.round(baselineDemand * (1 + demandMultiplier * 0.75) * durationFactor);
+      */
+      const baselineDemand = Math.max(currentSupply, Math.round(targetHub.totalSlots * 0.6));
+      const projectedDemand = Math.round(baselineDemand * (1 + demandMultiplier) * durationFactor);
       const deficitCount = Math.max(0, projectedDemand - currentSupply);
 
       const availablePortsAfter = Math.max(0, targetHub.availableChargingPorts - portsLost);

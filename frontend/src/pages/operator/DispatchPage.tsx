@@ -52,14 +52,26 @@ const ITEM_STATUS_BADGE: Record<DispatchItemStatus, { label: string; cls: string
   FAILED: { label: 'SỰ CỐ / HỦY', cls: 'bg-red-50 text-red-700' },
 };
 
-export const DispatchPage: React.FC = () => {
+interface DispatchPageProps {
+  initialPreset?: { sourceHubId?: string; targetHubId?: string } | null;
+}
+
+export const DispatchPage: React.FC<DispatchPageProps> = ({ initialPreset }) => {
   const [hubs, setHubs] = useState<Hub[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [orders, setOrders] = useState<EnrichedDispatchOrder[]>([]);
   const [reservedIncoming, setReservedIncoming] = useState<Record<string, number>>({});
 
-  const [sourceHubId, setSourceHubId] = useState('hub-metro');
-  const [targetHubId, setTargetHubId] = useState('hub-ktxa');
+  const [sourceHubId, setSourceHubId] = useState(initialPreset?.sourceHubId || 'hub-metro');
+  const [targetHubId, setTargetHubId] = useState(initialPreset?.targetHubId || 'hub-ktxa');
+
+  useEffect(() => {
+    if (!initialPreset) return;
+    if (initialPreset.sourceHubId) setSourceHubId(initialPreset.sourceHubId);
+    if (initialPreset.targetHubId) setTargetHubId(initialPreset.targetHubId);
+    setSelectedVehicleIds([]);
+    setValidationSummary(null);
+  }, [initialPreset]);
   const [selectedVehicleIds, setSelectedVehicleIds] = useState<string[]>([]);
   const [validationSummary, setValidationSummary] = useState<ValidationSummary | null>(null);
   const [failureReasonByItem, setFailureReasonByItem] = useState<Record<string, string>>({});
@@ -344,7 +356,7 @@ export const DispatchPage: React.FC = () => {
             >
               {hubs.map((hub) => (
                 <option key={hub.id} value={hub.id} disabled={hub.id === sourceHubId}>
-                  {hub.name} — Còn {getTargetFreeCapacity(hub)} chỗ trống
+                  {hub.name} — Còn {getTargetFreeCapacity(hub)}/{hub.totalSlots} chỗ trống
                 </option>
               ))}
             </select>
