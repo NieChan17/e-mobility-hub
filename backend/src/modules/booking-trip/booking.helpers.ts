@@ -1,6 +1,6 @@
 import { store } from '../../store/memoryStore';
 import { Hub, ParkingSlot, Vehicle } from '../../domain/models';
-import { ReservationStatus, SpotStatus, VehicleStatus, VehicleType } from '../../domain/enums';
+import { AlertStatus, HubStatus, ReservationStatus, SpotStatus, VehicleStatus, VehicleType } from '../../domain/enums';
 
 // ===== Hằng số nghiệp vụ (đối chiếu Submission #3) =====
 export const MIN_BATTERY_THRESHOLD = 20; // README 4.2.1: chỉ xe pin >= 20% mới được đặt / mở khóa
@@ -90,20 +90,34 @@ export function suggestHubsWithVehicles(originHubId: string, vehicleType?: Vehic
   );
 }
 
-/** Gợi ý tối đa 3 Hub lân cận còn vị trí đỗ trống (dùng cho 409 của UC4 / UC6). */
+/** Gợi ý tối đa 3 Hub lân cận đang hoạt động (không quá tải) còn vị trí đỗ trống (dùng cho 409 của UC4 / UC6). */
 export function suggestHubsWithParking(originHubId: string, vehicleType?: VehicleType): HubSuggestion[] {
-  const slots = store.getState().slots;
-  return rankHubs(originHubId, (hub) => slots.filter((s) => s.hubId === hub.id && slotFits(s, vehicleType)).length);
+  const state = store.getState();
+  return rankHubs(originHubId, (hub) => {
+    if (hub.status !== HubStatus.ACTIVE || hub.capacityRate > 85) return 0;
+    return state.slots.filter((s) => s.hubId === hub.id && slotFits(s, vehicleType)).length;
+  });
 }
 
-/** Cập nhật bộ đếm xe khả dụng của Hub (availableBikes / availableMotorcycles). */
+/** Cập nhật bộ đếm xe khả dụng của Hub (availableBikes / availableMotorcycles) và đồng bộ capacityRate. */
 export function adjustHubAvailability(hubId: string, vehicleType: VehicleType, delta: number): void {
-  const hub = store.getState().hubs.find((h) => h.id === hubId);
+  const state = store.getState();
+  const hub = state.hubs.find((h) => h.id === hubId);
   if (!hub) return;
   if (vehicleType === VehicleType.ELECTRIC_BICYCLE) {
     hub.availableBikes = Math.max(0, hub.availableBikes + delta);
   } else {
     hub.availableMotorcycles = Math.max(0, hub.availableMotorcycles + delta);
+  }
+  const deltaPct = hub.totalSlots > 0 ? Math.round((delta / hub.totalSlots) * 100) : 0;
+  hub.capacityRate = Math.max(0, Math.min(100, hub.capacityRate + deltaPct));
+
+  if (hub.status !== HubStatus.OFFLINE) {
+    if (hub.capacityRate > 85 || hub.capacityRate < 10) {
+      hub.status = HubStatus.OVERLOADED;
+    } else if (!state.alerts.some((a) => a.hubId === hub.id && a.status === AlertStatus.OPEN)) {
+      hub.status = HubStatus.ACTIVE;
+    }
   }
 }
 

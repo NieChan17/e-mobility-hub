@@ -1,5 +1,5 @@
 import { store } from '../../store/memoryStore';
-import { AlertSeverity, VehicleStatus, VehicleType } from '../../domain/enums';
+import { AlertSeverity, AlertStatus, HubStatus, VehicleStatus, VehicleType } from '../../domain/enums';
 import { DispatchOrder, Hub, IncidentReport, Vehicle } from '../../domain/models';
 
 export type DispatchItemStatus = 'RESERVED' | 'IN_TRANSIT' | 'ARRIVED' | 'FAILED';
@@ -45,8 +45,11 @@ export class FleetService {
     this.reservedIncomingByHub.set(hubId, next);
   }
 
-  /** Tính sức chứa còn trống thực tế tại Hub đích (đã trừ xe hiện có và slot đang giữ điều phối). */
+  /** Tính sức chứa còn trống thực tế tại Hub đích (trả về 0 nếu Hub đang quá tải hoặc ngừng hoạt động). */
   public getAvailableTargetCapacity(hub: Hub): number {
+    if (hub.status === HubStatus.OVERLOADED || hub.status === HubStatus.OFFLINE || hub.capacityRate > 85) {
+      return 0;
+    }
     const occupied = hub.availableBikes + hub.availableMotorcycles;
     const reservedIncoming = this.getReservedIncoming(hub.id);
     return Math.max(0, hub.totalSlots - occupied - reservedIncoming);
@@ -58,16 +61,33 @@ export class FleetService {
     } else {
       hub.availableMotorcycles = Math.max(0, hub.availableMotorcycles + delta);
     }
-    const totalAvailable = hub.availableBikes + hub.availableMotorcycles;
-    hub.capacityRate = hub.totalSlots > 0
-      ? Math.max(0, Math.min(100, Math.round((totalAvailable / hub.totalSlots) * 100)))
-      : hub.capacityRate;
+    const deltaPct = hub.totalSlots > 0 ? Math.round((delta / hub.totalSlots) * 100) : 0;
+    hub.capacityRate = Math.max(0, Math.min(100, hub.capacityRate + deltaPct));
+
+    if (hub.status !== HubStatus.OFFLINE) {
+      if (hub.capacityRate > 85 || hub.capacityRate < 10) {
+        hub.status = HubStatus.OVERLOADED;
+      } else {
+        const hasOpenAlert = store
+          .getState()
+          .alerts.some((a) => a.hubId === hub.id && a.status === AlertStatus.OPEN);
+        if (!hasOpenAlert) {
+          hub.status = HubStatus.ACTIVE;
+        }
+      }
+    }
   }
 
   private suggestAlternativeHubs(excludeHubId: string): Hub[] {
     return store
       .getState()
-      .hubs.filter((h) => h.id !== excludeHubId && h.availableBikes + h.availableMotorcycles > 0);
+      .hubs.filter(
+        (h) =>
+          h.id !== excludeHubId &&
+          h.status === HubStatus.ACTIVE &&
+          h.capacityRate <= 85 &&
+          h.availableBikes + h.availableMotorcycles > 0
+      );
   }
 
   private acquireVehicleLocks(vehicleIds: string[]): string[] | null {

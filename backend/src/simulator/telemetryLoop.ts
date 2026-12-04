@@ -1,6 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { store } from '../store/memoryStore';
-import { AlertSeverity, AlertStatus } from '../domain/enums';
+import { AlertSeverity, AlertStatus, HubStatus } from '../domain/enums';
 
 let timer: NodeJS.Timeout | null = null;
 
@@ -10,13 +10,18 @@ export function startTelemetryLoop(wss: WebSocketServer): void {
   timer = setInterval(() => {
     const state = store.getState();
 
-    // Giả lập cập nhật nhẹ tỷ lệ lấp đầy ngẫu nhiên và pin xe
+    // Giả lập cập nhật nhẹ tỷ lệ lấp đầy ngẫu nhiên và đồng bộ HubStatus
     state.hubs.forEach((hub) => {
+      if (hub.status === HubStatus.OFFLINE) return;
+
       const delta = (Math.random() - 0.5) * 4;
-      hub.capacityRate = Math.max(5, Math.min(95, Math.round(hub.capacityRate + delta)));
+      const minBound = hub.status === HubStatus.OVERLOADED ? 88 : 5;
+      hub.capacityRate = Math.max(minBound, Math.min(95, Math.round(hub.capacityRate + delta)));
 
       // Kiểm tra ngưỡng an toàn [10%, 85%]
       if (hub.capacityRate > 85 || hub.capacityRate < 10) {
+        hub.status = HubStatus.OVERLOADED;
+
         const existingAlert = state.alerts.find(
           (a) => a.hubId === hub.id && a.status === AlertStatus.OPEN
         );
@@ -38,6 +43,13 @@ export function startTelemetryLoop(wss: WebSocketServer): void {
             type: 'OVERLOAD_ALERT',
             payload: alert,
           });
+        }
+      } else {
+        const hasOpenAlert = state.alerts.some(
+          (a) => a.hubId === hub.id && a.status === AlertStatus.OPEN
+        );
+        if (!hasOpenAlert) {
+          hub.status = HubStatus.ACTIVE;
         }
       }
     });
