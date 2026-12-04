@@ -33,6 +33,8 @@ export const initialHubs: Hub[] = [
     availableMotorcycles: 8,
     totalChargingPorts: 10,
     availableChargingPorts: 6,
+    totalPowerKw: 50,
+    availablePowerKw: 20,
     capacityRate: 60,
   },
   {
@@ -49,6 +51,8 @@ export const initialHubs: Hub[] = [
     availableMotorcycles: 7,
     totalChargingPorts: 8,
     availableChargingPorts: 4,
+    totalPowerKw: 40,
+    availablePowerKw: 20,
     capacityRate: 60,
   },
   {
@@ -65,6 +69,8 @@ export const initialHubs: Hub[] = [
     availableMotorcycles: 10,
     totalChargingPorts: 12,
     availableChargingPorts: 8,
+    totalPowerKw: 60,
+    availablePowerKw: 40,
     capacityRate: 63,
   },
   {
@@ -81,6 +87,8 @@ export const initialHubs: Hub[] = [
     availableMotorcycles: 5,
     totalChargingPorts: 6,
     availableChargingPorts: 3,
+    totalPowerKw: 30,
+    availablePowerKw: 15,
     capacityRate: 55,
   },
   {
@@ -97,6 +105,8 @@ export const initialHubs: Hub[] = [
     availableMotorcycles: 6,
     totalChargingPorts: 6,
     availableChargingPorts: 5,
+    totalPowerKw: 30,
+    availablePowerKw: 25,
     capacityRate: 65,
   },
 ];

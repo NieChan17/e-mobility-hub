@@ -709,8 +709,16 @@ export const HubExplorerPage: React.FC = () => {
                         {hub.location.address}
                       </p>
 
-                      {/* Micro progress bar */}
-                      <div className="w-full h-1 bg-[#F3F4F6] rounded-full overflow-hidden mt-2.5">
+                      {/* Tổng chỗ đỗ & Micro progress bar */}
+                      <div className="flex items-center justify-between text-[11px] font-mono font-mono-num text-[#6B7280] mt-2.5">
+                        <span>
+                          Tổng chỗ đỗ: <strong className="text-[#111827]">{hub.totalSlots}</strong>
+                        </span>
+                        <span>
+                          {Math.max(0, hub.totalSlots - (hub.availableBikes + hub.availableMotorcycles))} trống
+                        </span>
+                      </div>
+                      <div className="w-full h-1 bg-[#F3F4F6] rounded-full overflow-hidden mt-1">
                         <div
                           className={`h-full transition-all duration-500 ${barColor(hub.capacityRate)}`}
                           style={{ width: `${hub.capacityRate}%` }}
@@ -719,16 +727,16 @@ export const HubExplorerPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
                         <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded p-2">
-                          <span className="text-[10px] text-[#6B7280] flex items-center gap-1">
-                            <Bike className="w-3 h-3 text-brand" /> Xe đạp / Xe máy
+                          <span className="text-[10px] text-[#6B7280] flex items-center gap-1 whitespace-nowrap">
+                            <Bike className="w-3 h-3 text-brand flex-shrink-0" /> Xe đạp / Xe máy
                           </span>
                           <p className="font-mono font-mono-num font-semibold text-[#111827] mt-0.5">
                             {hub.availableBikes} / {hub.availableMotorcycles} xe
                           </p>
                         </div>
                         <div className="bg-[#FAFAFA] border border-[#E5E7EB] rounded p-2">
-                          <span className="text-[10px] text-[#6B7280] flex items-center gap-1">
-                            <BatteryCharging className="w-3 h-3 text-brand" /> Trụ sạc · Pin TB
+                          <span className="text-[10px] text-[#6B7280] flex items-center gap-1 whitespace-nowrap">
+                            <BatteryCharging className="w-3 h-3 text-brand flex-shrink-0" /> Trụ sạc · Pin TB
                           </span>
                           <p className="font-mono font-mono-num font-semibold text-[#111827] mt-0.5">
                             {hub.availableChargingPorts}/{hub.totalChargingPorts} · {hub.avgBatteryLevel}%

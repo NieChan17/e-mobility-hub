@@ -4,6 +4,7 @@ import monitoringRoutes from '../modules/monitoring/monitoring.routes';
 import bookingRoutes from '../modules/booking-trip/booking.routes';
 import dispatchRoutes from '../modules/dispatch-charging/dispatch.routes';
 import searchSimRoutes from '../modules/search-incident-sim/searchSim.routes';
+import authRoutes from '../modules/auth/auth.routes';
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.post('/demo/reset', (_req: Request, res: Response) => {
 });
 
 // Gắn các router con
+router.use('/auth', authRoutes);
 router.use('/alerts', monitoringRoutes);
 router.use('/', bookingRoutes);
 router.use('/', dispatchRoutes);

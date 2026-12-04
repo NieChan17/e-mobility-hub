@@ -103,8 +103,14 @@ export function useMetricsSocket() {
   const [latestAlert, setLatestAlert] = useState<SystemAlert | null>(null);
 
   useEffect(() => {
+    const token = localStorage.getItem('emobility_auth_token');
+    if (!token) {
+      setIsConnected(false);
+      return;
+    }
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/metrics`;
+    const wsUrl = `${protocol}//${window.location.host}/ws/metrics?token=${encodeURIComponent(token)}`;
     let socket: WebSocket | null = null;
     let isDisposed = false;
 

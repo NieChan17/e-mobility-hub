@@ -205,7 +205,9 @@ export class TripService {
     // --- Bước 1: Thu hồi vật lý (Trip::stopMetering()) ---
     const endTime = new Date();
     const durationMinutes = Math.max(1, Math.ceil((endTime.getTime() - Date.parse(trip.startTime)) / 60000));
+    /* Old status assignment before TC-10 debt-pending state:
     trip.status = TripStatus.COMPLETED;
+    */
     trip.endHubId = targetHubId;
     trip.endSlotId = targetSlot?.id;
     trip.endTime = endTime.toISOString();
@@ -249,6 +251,7 @@ export class TripService {
     trip.cost = amount;
 
     const canPay = !simulatePaymentFail && !!student && student.balance >= amount;
+    trip.status = canPay ? TripStatus.COMPLETED : TripStatus.RETURNED_PENDING_PAYMENT;
     if (canPay && student) {
       student.balance -= amount;
     } else if (student) {

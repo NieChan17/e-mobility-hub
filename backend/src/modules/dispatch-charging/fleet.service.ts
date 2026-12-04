@@ -141,7 +141,12 @@ export class FleetService {
   private finalizeIfAllResolved(order: DispatchOrder, items: DispatchItemRecord[]): void {
     const allResolved = items.every((item) => item.status === 'ARRIVED' || item.status === 'FAILED');
     if (allResolved) {
+      /* Old status always COMPLETED:
       order.status = 'COMPLETED';
+      */
+      const hasArrived = items.some((item) => item.status === 'ARRIVED');
+      const hasFailed = items.some((item) => item.status === 'FAILED');
+      order.status = hasArrived && hasFailed ? 'PARTIALLY_COMPLETED' : 'COMPLETED';
       order.completedAt = new Date().toISOString();
     }
   }
@@ -391,7 +396,7 @@ export class FleetService {
     if (!order) {
       return { success: false, statusCode: 404, message: 'Lệnh điều phối không tồn tại' };
     }
-    if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
+    if (order.status === 'COMPLETED' || order.status === 'PARTIALLY_COMPLETED' || order.status === 'CANCELLED') {
       return { success: false, statusCode: 409, message: `Lệnh điều phối đã kết thúc (${order.status})` };
     }
 
@@ -434,7 +439,7 @@ export class FleetService {
     if (!order) {
       return { success: false, statusCode: 404, message: 'Lệnh điều phối không tồn tại' };
     }
-    if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
+    if (order.status === 'COMPLETED' || order.status === 'PARTIALLY_COMPLETED' || order.status === 'CANCELLED') {
       return { success: false, statusCode: 409, message: `Lệnh điều phối đã kết thúc (${order.status})` };
     }
 
@@ -472,7 +477,7 @@ export class FleetService {
     if (!order) {
       return { success: false, statusCode: 404, message: 'Lệnh điều phối không tồn tại' };
     }
-    if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
+    if (order.status === 'COMPLETED' || order.status === 'PARTIALLY_COMPLETED' || order.status === 'CANCELLED') {
       return { success: false, statusCode: 409, message: `Lệnh điều phối đã ở trạng thái ${order.status}` };
     }
 

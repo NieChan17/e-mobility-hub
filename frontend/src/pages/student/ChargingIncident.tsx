@@ -87,7 +87,11 @@ const WORKFLOW_BADGE: Record<string, { label: string; cls: string }> = {
   RESOLVED: { label: 'ĐÃ KHẮC PHỤC', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 };
 
-export const ChargingIncident: React.FC = () => {
+interface ChargingIncidentProps {
+  currentStudentId?: string;
+}
+
+export const ChargingIncident: React.FC<ChargingIncidentProps> = ({ currentStudentId = 'student-01' }) => {
   const [hubs, setHubs] = useState<Hub[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -95,7 +99,13 @@ export const ChargingIncident: React.FC = () => {
   const [bookings, setBookings] = useState<EnrichedChargingBooking[]>([]);
   const [incidents, setIncidents] = useState<EnrichedIncident[]>([]);
 
-  const [studentId, setStudentId] = useState('student-01');
+  const [studentId, setStudentId] = useState(currentStudentId);
+
+  useEffect(() => {
+    if (currentStudentId) {
+      setStudentId(currentStudentId);
+    }
+  }, [currentStudentId]);
 
   // UC7 state
   const [chargeHubId, setChargeHubId] = useState('hub-metro');

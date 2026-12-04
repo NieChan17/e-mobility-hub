@@ -10,6 +10,7 @@ export enum VehicleStatus {
   IN_USE = 'IN_USE',
   IN_TRANSIT = 'IN_TRANSIT',
   CHARGING = 'CHARGING',
+  STANDBY = 'STANDBY',
   MAINTENANCE = 'MAINTENANCE',
 }
 
@@ -24,6 +25,7 @@ export enum SpotStatus {
   RESERVED = 'RESERVED',
   OCCUPIED = 'OCCUPIED',
   OUT_OF_SERVICE = 'OUT_OF_SERVICE',
+  ERROR = 'ERROR',
 }
 
 export enum ReservationStatus {
@@ -39,6 +41,7 @@ export enum ReservationStatus {
 export enum TripStatus {
   IN_PROGRESS = 'IN_PROGRESS',
   COMPLETED = 'COMPLETED',
+  RETURNED_PENDING_PAYMENT = 'RETURNED_PENDING_PAYMENT',
 }
 
 export enum PaymentStatus {
