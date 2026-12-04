@@ -1,5 +1,5 @@
 import { store } from '../../store/memoryStore';
-import { ReservationStatus, SpotStatus, TripStatus, VehicleStatus, VehicleType } from '../../domain/enums';
+import { HubStatus, ReservationStatus, SpotStatus, TripStatus, VehicleStatus, VehicleType } from '../../domain/enums';
 import { Reservation, Student } from '../../domain/models';
 import {
   PARKING_HOLD_MINUTES,
@@ -114,8 +114,16 @@ export class ReservationService {
     const eligibility = this.validateStudentEligibility(studentId);
     if ('status' in eligibility) return eligibility;
 
-    if (!state.hubs.some((h) => h.id === hubId)) {
+    const targetHub = state.hubs.find((h) => h.id === hubId);
+    if (!targetHub) {
       return fail(404, 'Không tìm thấy Hub');
+    }
+    if (targetHub.status === HubStatus.OVERLOADED || targetHub.status === HubStatus.OFFLINE || targetHub.capacityRate > 85) {
+      return fail(
+        409,
+        `Hub ${targetHub.name} đang quá tải (${targetHub.capacityRate}%), không thể giữ thêm chỗ đỗ`,
+        suggestHubsWithParking(hubId, vehicleType)
+      );
     }
 
     const hasOpenParking = state.reservations.some(

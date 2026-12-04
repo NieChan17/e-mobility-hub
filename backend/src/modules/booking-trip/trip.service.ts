@@ -1,6 +1,7 @@
 import { store } from '../../store/memoryStore';
 import {
   AlertSeverity,
+  HubStatus,
   PaymentStatus,
   ReservationStatus,
   SpotStatus,
@@ -144,7 +145,8 @@ export class TripService {
     if (trip.status !== TripStatus.IN_PROGRESS) {
       return fail(409, 'Chuyến đi đã hoàn tất trước đó');
     }
-    if (!state.hubs.some((h) => h.id === targetHubId)) {
+    const targetHub = state.hubs.find((h) => h.id === targetHubId);
+    if (!targetHub) {
       return fail(404, 'Không tìm thấy Hub trả xe');
     }
 
@@ -170,6 +172,14 @@ export class TripService {
     const heldSlot = parkingReservation
       ? state.slots.find((s) => s.id === parkingReservation.slotId && typeMatches(s))
       : undefined;
+
+    if (!heldSlot && (targetHub.status === HubStatus.OVERLOADED || targetHub.status === HubStatus.OFFLINE || targetHub.capacityRate > 85)) {
+      return fail(
+        409,
+        `Hub trả xe ${targetHub.name} đang quá tải (${targetHub.capacityRate}%), vui lòng trả xe tại Hub lân cận`,
+        suggestHubsWithParking(targetHubId, vehicle.type)
+      );
+    }
 
     let targetSlot: ParkingSlot | undefined;
     if (slotId) {
